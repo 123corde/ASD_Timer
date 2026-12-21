@@ -292,6 +292,7 @@
 
       let setHours = 0;
       let setMinutes = 0;
+      let baseHours = 0;
 
       let initialTotalMs = 0;
       let remainingMs = 0;
@@ -583,7 +584,7 @@
 
         if (state === 'minute') {
           const totalMin = setHours * 60 + setMinutes;
-          const displayMin = Math.min(MAX_MIN_VAL, totalMin);
+          const displayMin = Math.max(0, Math.min(MAX_MIN_VAL, totalMin - baseHours * 60));
           const deg = (displayMin / MAX_MIN_VAL) * MAX_MIN_DEG;
 
           renderTicks('minute');
@@ -656,11 +657,12 @@
 
       function applyAngleToValues(deg) {
         if (state === 'minute') {
-          const totalMin = Math.round((deg / MAX_MIN_DEG) * MAX_MIN_VAL);
-          const clamped = Math.max(0, Math.min(MAX_MIN_VAL, totalMin));
-          if (clamped !== setHours * 60 + setMinutes) {
-            setHours = Math.floor(clamped / 60);
-            setMinutes = clamped % 60;
+          const dialMin = Math.round((deg / MAX_MIN_DEG) * MAX_MIN_VAL);
+          const clampedDial = Math.max(0, Math.min(MAX_MIN_VAL, dialMin));
+          const totalMin = baseHours * 60 + clampedDial;
+          if (totalMin !== setHours * 60 + setMinutes) {
+            setHours = Math.floor(totalMin / 60);
+            setMinutes = totalMin % 60;
             hasMoved = true;
             playTick();
             vibrate(8);
@@ -688,6 +690,7 @@
           alarmPhase = 'soft_forever';
           setHours = 0;
           setMinutes = 0;
+          baseHours = 0;
           currentAngle = 0;
           state = 'minute';
         }
@@ -729,6 +732,8 @@
           state = 'hour';
           updateUI();
         } else if (state === 'hour') {
+          const totalMin = setHours * 60 + setMinutes;
+          baseHours = totalMin > MAX_MIN_VAL ? setHours : 0;
           state = 'minute';
           updateUI();
         }
@@ -807,6 +812,7 @@
         stopAlarm();
         setHours = 0;
         setMinutes = 0;
+        baseHours = 0;
         initialTotalMs = 0;
         remainingMs = 0;
         currentAngle = 0;
