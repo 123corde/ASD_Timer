@@ -568,7 +568,7 @@
       }
 
       function updateMediaDisplay() {
-        const mediaKey = state === 'paused' ? 'running' : state;
+        const mediaKey = state === 'paused' ? 'hour' : state;
         if (mediaKey !== lastMediaKey) {
           lastMediaKey = mediaKey;
           stateMedia.src = MEDIA_SOURCES[mediaKey];
