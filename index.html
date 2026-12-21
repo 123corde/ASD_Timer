@@ -142,6 +142,35 @@
     body.alarming {
       animation: alarmFlash 0.6s infinite;
     }
+    .alarm-overlay {
+      position: fixed;
+      top: 32px;
+      bottom: 72px;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: none;
+    }
+    body.alarming .alarm-overlay {
+      display: flex;
+    }
+    .alarm-overlay-text {
+      color: #ffffff;
+      font-size: clamp(2.6rem, 13vw, 4.2rem);
+      font-weight: 900;
+      line-height: 1.15;
+      text-align: center;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.9);
+      animation: textBlink 0.7s infinite;
+    }
+    @keyframes textBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.15; transform: scale(0.97); }
+    }
 
     .footer {
       height: 68px;
@@ -230,6 +259,9 @@
     <footer class="footer">
       <button class="confirm-btn" id="confirmBtn" type="button" disabled>Start</button>
     </footer>
+    <div class="alarm-overlay">
+      <div class="alarm-overlay-text">Set Next<br>Timer !!</div>
+    </div>
   </div>
 
   <script>
@@ -635,7 +667,7 @@
           renderTicks('alarm');
           updateDialVisual(0, '#ef4444', 'rgba(239, 68, 68, 0.25)', false);
           timeMain.textContent = '00:00';
-          timeSub.textContent = "Time's Up!";
+          timeSub.textContent = "";
 
           confirmBtn.disabled = true;
           confirmBtn.textContent = 'Start';
