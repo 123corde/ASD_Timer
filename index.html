@@ -799,17 +799,21 @@
         updateUI();
 
         playNormalBeep();
-        vibrate([250, 150, 250]);
 
         clearInterval(alarmInterval);
         alarmInterval = setInterval(() => {
-          if (alarmPhase === 'escalating' && Date.now() - alarmStartTime >= 30000) {
-            playLoudBeep();
-            vibrate([400, 150, 400, 150, 400]);
-          } else {
-            playNormalBeep();
-            vibrate([250, 150, 250]);
+          const elapsed = Date.now() - alarmStartTime;
+          if (alarmPhase === 'escalating') {
+            if (elapsed >= 30000 + 300000) { // 大音量になって5分(300000ms)で強制リセット
+              resetBtn.click();
+              return;
+            }
+            if (elapsed >= 30000) {
+              playLoudBeep();
+              return;
+            }
           }
+          playNormalBeep();
         }, 1400);
       }
 
