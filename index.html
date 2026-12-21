@@ -21,6 +21,7 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
     }
 
     html, body {
@@ -87,6 +88,7 @@
       width: 100%;
       height: 100%;
       overflow: visible;
+      touch-action: none;
     }
 
     .center-readout {
@@ -865,7 +867,12 @@
         state = 'minute';
         updateUI();
       });
-
+      
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      
       updateUI();
     })();
   </script>
