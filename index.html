@@ -435,7 +435,7 @@
           osc.type = 'sine';
           osc.frequency.setValueAtTime(1760, now + offset);
           gain.gain.setValueAtTime(0.001, now + offset);
-          gain.gain.linearRampToValueAtTime(0.18, now + offset + 0.008);
+          gain.gain.linearRampToValueAtTime(0.6, now + offset + 0.008);
           gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
           osc.connect(gain);
           gain.connect(masterLimiter);
