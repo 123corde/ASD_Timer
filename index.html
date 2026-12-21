@@ -772,7 +772,7 @@
         alarmInterval = setInterval(() => {
           if (alarmPhase === 'escalating' && Date.now() - alarmStartTime >= 30000) {
             playLoudBeep();
-            vibrate([400, 150, 400, 150, 400]);
+            vibrate(1050);
           } else {
             playNormalBeep();
             vibrate([250, 150, 250]);
