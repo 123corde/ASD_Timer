@@ -626,7 +626,7 @@
           );
 
           timeMain.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-          timeSub.textContent = `${pct}% left`;
+          timeSub.textContent = `${pct}%`;
 
           confirmBtn.disabled = false;
           confirmBtn.textContent = state === 'running' ? 'Pause' : 'Resume';
@@ -772,7 +772,7 @@
         alarmInterval = setInterval(() => {
           if (alarmPhase === 'escalating' && Date.now() - alarmStartTime >= 30000) {
             playLoudBeep();
-            vibrate(1050);
+            vibrate([400, 150, 400, 150, 400]);
           } else {
             playNormalBeep();
             vibrate([250, 150, 250]);
@@ -786,6 +786,22 @@
         vibrate(0);
       }
 
+      stateMedia.addEventListener('click', () => {
+        if (state !== 'running') return;
+        initAudio();
+        const stepMs = initialTotalMs * 0.1;
+        endTime -= stepMs;
+        remainingMs = Math.max(0, endTime - Date.now());
+        playTick();
+        if (remainingMs <= 0) {
+          clearInterval(timerInterval);
+          triggerAlarm();
+        } else {
+          updateUI();
+        }
+      });
+      
+      confirmBtn.addEventListener('click', () => {
       confirmBtn.addEventListener('click', () => {
         initAudio();
 
