@@ -151,6 +151,10 @@
     body.alarming .alarm-overlay {
       display: flex;
     }
+    body.alarm-soft .alarm-overlay {
+      display: flex;
+      opacity: 0.28; /*SetNextTimer透過率*/
+    }
     .alarm-overlay-text {
       color: #ffffff;
       font-size: clamp(2.6rem, 13vw, 4.2rem);
@@ -605,6 +609,7 @@
 
       function updateUI() {
         document.body.classList.toggle('alarming', alarmPhase === 'escalating');
+        document.body.classList.toggle('alarm-soft', alarmPhase === 'soft_forever');
         updateMediaDisplay();
 
         if (state === 'minute') {
@@ -718,6 +723,7 @@
           baseHours = 0;
           currentAngle = 0;
           state = 'minute';
+          updateUI();
         }
 
         isDragging = true;
