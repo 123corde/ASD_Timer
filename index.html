@@ -702,7 +702,7 @@
         } else {
           currentAngle = raw >= 355 ? 0 : raw;
         }
-        applyAngleToValues(currentAngle);
+        if (state === 'minute') applyAngleToValues(currentAngle);
       });
 
       dialWrapper.addEventListener('pointermove', (e) => {
@@ -727,6 +727,9 @@
 
         if (state === 'minute' && hasMoved) {
           state = 'hour';
+          updateUI();
+        } else if (state === 'hour') {
+          state = 'minute';
           updateUI();
         }
       }
@@ -762,7 +765,7 @@
 
         clearInterval(alarmInterval);
         alarmInterval = setInterval(() => {
-          if (alarmPhase === 'escalating' && Date.now() - alarmStartTime >= 15000) {
+          if (alarmPhase === 'escalating' && Date.now() - alarmStartTime >= 30000) {
             playLoudBeep();
             vibrate([400, 150, 400, 150, 400]);
           } else {
