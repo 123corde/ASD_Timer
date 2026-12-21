@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>円形アナログタイマー</title>
+  <style>
+    :root {
+      --bg-color: #0f111a;
+      --panel-color: #1a1d2d;
+      --text-main: #f1f5f9;
+      --text-sub: #64748b;
+      --accent-min: #38bdf8;   /* 1回目（分〜1h30m） */
+      --accent-hour: #a855f7;  /* 2回目（時間） */
+      --accent-run: #22c55e;   /* 動作中 */
+      --accent-alarm: #ef4444; /* アラーム */
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none; /* Androidの引っ張って更新を防止 */
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px 18px 24px;
+    }
+
+    /* 上部ヘッダー（ステップ切替＆リセット） */
+    .header {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .step-tabs {
+      display: flex;
+      background: var(--panel-color);
+      border-radius: 12px;
+      padding: 4px;
+      border: 1px solid #2a3048;
+      gap: 4px;
+    }
+
+    .step-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .step-tab.active-min {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent-min);
+    }
+
+    .step-tab.active-hour {
+      background: rgba(168, 85, 247, 0.2);
+      color: var(--accent-hour);
+    }
+
+    .reset-btn {
+      background: var(--panel-color);
+      color: var(--text-main);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .reset-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 中央：ガイド＆円形文字盤 */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .guide-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      height: 24px;
+      text-align: center;
+    }
+
+    .dial-wrapper {
+      width: min(86vw, 340px);
+      height: min(86vw, 340px);
+      position: relative;
+      touch-action: none; /* 円盤上のドラッグでスクロールしないようにする */
+    }
+
+    svg.dial-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    /* 文字盤中央の時間テキスト */
+    .center-readout {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .time-main {
+      font-size: 2.3rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .time-sub {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-top: 2px;
+      height: 18px;
+    }
+
+    /* アラーム点滅 */
+    @keyframes alarmFlash {
+      0%, 100% { background-color: var(--bg-color); }
+      50% { background-color: #450a0a; }
+    }
+    body.alarming {
+      animation: alarmFlash 0.6s infinite;
+    }
+
+    /* 下部：確定ボタン（最初から最後まで同じ位置に固定） */
+    .footer {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .confirm-btn {
+      width: 100%;
+      height: 62px;
+      border: none;
+      border-radius: 18px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.2s ease;
+      background-color: var(--accent-min);
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.25);
+    }
+
+    .confirm-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .confirm-btn:disabled {
+      background-color: #1e293b;
+      color: #475569;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .confirm-btn.btn-pause {
+      background-color: #f59e0b;
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.25);
+    }
+
+    .confirm-btn.btn-resume {
+      background-color: var(--accent-run);
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.25);
+    }
+
+    .confirm-btn.btn-stop-alarm {
+      background-color: var(--accent-alarm);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="step-tabs">
+        <button class="step-tab active-min" id="tabMin" type="button">1. 分 (〜1h30m)</button>
+        <button class="step-tab" id="tabHour" type="button">2. 時間</button>
+      </div>
+      <button class="reset-btn" id="resetBtn" type="button">リセット</button>
+    </header>
+
+    <main class="main-area">
+      <div class="guide-text" id="guideText">上から時計回りにドラッグ（330°で1h30m）</div>
+
+      <div class="dial-wrapper" id="dialWrapper">
+        <svg class="dial-svg" viewBox="0 0 320 320" id="dialSvg">
+          <!-- 背景の円盤 -->
+          <circle cx="160" cy="160" r="120" fill="#151828" stroke="#262c44" stroke-width="2" />
+          <!-- 330度までの有効トラック（薄線） -->
+          <path id="trackBg" fill="none" stroke="#232942" stroke-width="18" stroke-linecap="round" />
+
+          <!-- 目盛りとラベル用グループ -->
+          <g id="ticksGroup"></g>
+
+          <!-- アナログ扇形塗りつぶし -->
+          <path id="sectorFill" fill="rgba(56, 189, 248, 0.22)" />
+          <!-- アナログ外周アーク -->
+          <path id="arcFill" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" />
+
+          <!-- 針 -->
+          <line id="handLine" x1="160" y1="160" x2="160" y2="48" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+          <!-- 中心ピン -->
+          <circle cx="160" cy="160" r="8" fill="#e2e8f0" />
+
+          <!-- ドラッグつまみ（ノブ） -->
+          <circle id="knobRing" cx="160" cy="40" r="15" fill="#0f111a" stroke="#38bdf8" stroke-width="4" />
+          <circle id="knobDot" cx="160" cy="40" r="5" fill="#ffffff" />
+        </svg>
+
+        <div class="center-readout">
+          <div class="time-main" id="timeMain">0m</div>
+          <div class="time-sub" id="timeSub">00:00:00</div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <!-- 1回目からずっと同じ位置にある確定ボタン -->
+      <button class="confirm-btn" id="confirmBtn" type="button" disabled>確定</button>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // 状態: 'minute' | 'hour' | 'running' | 'paused' | 'alarm'
+      let state = 'minute';
+
+      // 設定値
+      let setHours = 0;   // 0〜12時間
+      let setMinutes = 0; // 0〜59分（ただし1回目モード中は 0〜90分＝330度 で表現）
+      let step1Minutes = 0; // 1回目で選んだ 0〜90分
+
+      // カウントダウン用
+      let initialTotalMs = 0;
+      let remainingMs = 0;
+      let endTime = 0;
+      let timerInterval = null;
+
+      // ドラッグ用
+      let isDragging = false;
+      let currentAngle = 0; // 0〜330（minute時）または 0〜360（hour時）
+      let lastRawAngle = null;
+      let hasMoved = false;
+
+      // オーディオ / アラーム用
+      let audioCtx = null;
+      let alarmInterval = null;
+
+      // 定数（SVG中心と半径）
+      const CX = 160;
+      const CY = 160;
+      const R = 120;
+      const MAX_MIN_DEG = 330; // 330度で1h30min（90分）
+      const MAX_MIN_VAL = 90;
+
+      // DOM要素
+      const tabMin = document.getElementById('tabMin');
+      const tabHour = document.getElementById('tabHour');
+      const resetBtn = document.getElementById('resetBtn');
+      const guideText = document.getElementById('guideText');
+      const dialWrapper = document.getElementById('dialWrapper');
+      const trackBg = document.getElementById('trackBg');
+      const ticksGroup = document.getElementById('ticksGroup');
+      const sectorFill = document.getElementById('sectorFill');
+      const arcFill = document.getElementById('arcFill');
+      const handLine = document.getElementById('handLine');
+      const knobRing = document.getElementById('knobRing');
+      const knobDot = document.getElementById('knobDot');
+      const timeMain = document.getElementById('timeMain');
+      const timeSub = document.getElementById('timeSub');
+      const confirmBtn = document.getElementById('confirmBtn');
+
+      const pad = (n) => String(n).padStart(2, '0');
+
+      function vibrate(pattern) {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(pattern); } catch (_) {}
+        }
+      }
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playBeep() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [0, 0.14, 0.28].forEach((offset) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(1760, now + offset);
+          gain.gain.setValueAtTime(0.15, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.1);
+        });
+      }
+
+      // 角度(真上0度・時計回り) -> SVG座標
+      function polarToCartesian(cx, cy, r, deg) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      function describeArc(cx, cy, r, startDeg, endDeg) {
+        if (endDeg - startDeg <= 0.01) return '';
+        const clamped = Math.min(endDeg, startDeg + 359.99);
+        const p1 = polarToCartesian(cx, cy, r, startDeg);
+        const p2 = polarToCartesian(cx, cy, r, clamped);
+        const largeArc = clamped - startDeg <= 180 ? '0' : '1';
+        return `M ${p1.x} ${p1.y} A ${r} ${r} 0 ${largeArc} 1 ${p2.x} ${p2.y}`;
+      }
+
+      function describeSector(cx, cy, r, startDeg, endDeg) {
+        if (endDeg - startDeg <= 0.01) return '';
+        const clamped = Math.min(endDeg, startDeg + 359.99);
+        const p1 = polarToCartesian(cx, cy, r, startDeg);
+        const p2 = polarToCartesian(cx, cy, r, clamped);
+        const largeArc = clamped - startDeg <= 180 ? '0' : '1';
+        return `M ${cx} ${cy} L ${p1.x} ${p1.y} A ${r} ${r} 0 ${largeArc} 1 ${p2.x} ${p2.y} Z`;
+      }
+
+      // 目盛り描画（分モード用: 0〜90分を0〜330度 / 時間モード用: 0〜12時間を0〜360度）
+      function renderTicks(mode) {
+        ticksGroup.innerHTML = '';
+
+        if (mode === 'minute' || mode === 'running' || mode === 'paused' || mode === 'alarm') {
+          trackBg.setAttribute('d', describeArc(CX, CY, R, 0, MAX_MIN_DEG));
+          // 5分ごとに19本（0〜90分）
+          for (let m = 0; m <= 90; m += 5) {
+            const deg = (m / MAX_MIN_VAL) * MAX_MIN_DEG;
+            const isMajor = m % 15 === 0;
+            const innerR = isMajor ? R - 18 : R - 11;
+            const p1 = polarToCartesian(CX, CY, innerR, deg);
+            const p2 = polarToCartesian(CX, CY, R - 4, deg);
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', p1.x);
+            line.setAttribute('y1', p1.y);
+            line.setAttribute('x2', p2.x);
+            line.setAttribute('y2', p2.y);
+            line.setAttribute('stroke', isMajor ? '#94a3b8' : '#475569');
+            line.setAttribute('stroke-width', isMajor ? '2.5' : '1.5');
+            ticksGroup.appendChild(line);
+
+            // 30分ごと（0, 30m, 1h, 1h30m）＋15m, 45mの外側ラベル
+            if (m % 30 === 0) {
+              const lp = polarToCartesian(CX, CY, R + 24, deg);
+              const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+              txt.setAttribute('x', lp.x);
+              txt.setAttribute('y', lp.y);
+              txt.setAttribute('text-anchor', 'middle');
+              txt.setAttribute('dominant-baseline', 'central');
+              txt.setAttribute('fill', m === 90 ? '#38bdf8' : '#94a3b8');
+              txt.setAttribute('font-size', '12');
+              txt.setAttribute('font-weight', '700');
+              if (m === 0) txt.textContent = '0';
+              else if (m === 30) txt.textContent = '30m';
+              else if (m === 60) txt.textContent = '1h';
+              else if (m === 90) txt.textContent = '1h30m';
+              ticksGroup.appendChild(txt);
+            }
+          }
+        } else {
+          // 時間モード（0〜12時間、30度＝1時間）
+          trackBg.setAttribute('d', describeArc(CX, CY, R, 0, 359.99));
+          for (let h = 0; h < 12; h++) {
+            const deg = h * 30;
+            const p1 = polarToCartesian(CX, CY, R - 18, deg);
+            const p2 = polarToCartesian(CX, CY, R - 4, deg);
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', p1.x);
+            line.setAttribute('y1', p1.y);
+            line.setAttribute('x2', p2.x);
+            line.setAttribute('y2', p2.y);
+            line.setAttribute('stroke', '#94a3b8');
+            line.setAttribute('stroke-width', '2.5');
+            ticksGroup.appendChild(line);
+
+            const lp = polarToCartesian(CX, CY, R + 24, deg);
+            const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            txt.setAttribute('x', lp.x);
+            txt.setAttribute('y', lp.y);
+            txt.setAttribute('text-anchor', 'middle');
+            txt.setAttribute('dominant-baseline', 'central');
+            txt.setAttribute('fill', '#c084fc');
+            txt.setAttribute('font-size', '12');
+            txt.setAttribute('font-weight', '700');
+            txt.textContent = `${h}h`;
+            ticksGroup.appendChild(txt);
+          }
+        }
+      }
+
+      // アナログ針＆ゲージ描画更新
+      function updateDialVisual(deg, color, fillRgba, showKnob) {
+        arcFill.setAttribute('d', describeArc(CX, CY, R, 0, deg));
+        arcFill.setAttribute('stroke', color);
+        sectorFill.setAttribute('d', describeSector(CX, CY, R - 10, 0, deg));
+        sectorFill.setAttribute('fill', fillRgba);
+
+        const handEnd = polarToCartesian(CX, CY, R - 18, deg);
+        handLine.setAttribute('x2', handEnd.x);
+        handLine.setAttribute('y2', handEnd.y);
+        handLine.setAttribute('stroke', color);
+
+        const knobPos = polarToCartesian(CX, CY, R, deg);
+        knobRing.setAttribute('cx', knobPos.x);
+        knobRing.setAttribute('cy', knobPos.y);
+        knobRing.setAttribute('stroke', color);
+        knobDot.setAttribute('cx', knobPos.x);
+        knobDot.setAttribute('cy', knobPos.y);
+
+        knobRing.style.display = showKnob ? 'block' : 'none';
+        knobDot.style.display = showKnob ? 'block' : 'none';
+      }
+
+      function updateUI() {
+        document.body.classList.toggle('alarming', state === 'alarm');
+        tabMin.className = 'step-tab' + (state === 'minute' ? ' active-min' : '');
+        tabHour.className = 'step-tab' + (state === 'hour' ? ' active-hour' : '');
+
+        if (state === 'minute') {
+          const totalMin = setHours * 60 + setMinutes;
+          const displayMin = Math.min(MAX_MIN_VAL, totalMin);
+          const deg = (displayMin / MAX_MIN_VAL) * MAX_MIN_DEG;
+
+          renderTicks('minute');
+          updateDialVisual(deg, '#38bdf8', 'rgba(56, 189, 248, 0.22)', true);
+
+          guideText.textContent = '上から時計回りにドラッグ（330°で1h30m）';
+          timeMain.textContent = setHours > 0 ? `${setHours}h ${pad(setMinutes)}m` : `${setMinutes}m`;
+          timeSub.textContent = `${pad(setHours)}:${pad(setMinutes)}:00`;
+
+          confirmBtn.disabled = totalMin === 0;
+          confirmBtn.textContent = '確定';
+          confirmBtn.className = 'confirm-btn';
+        } else if (state === 'hour') {
+          const deg = Math.min(359.99, setHours * 30);
+          renderTicks('hour');
+          updateDialVisual(deg, '#a855f7', 'rgba(168, 85, 247, 0.22)', true);
+
+          guideText.textContent = '時計回りで「時間」を調整（または確定）';
+          timeMain.textContent = setHours > 0 ? `${setHours}h ${pad(setMinutes)}m` : `${setMinutes}m`;
+          timeSub.textContent = `${pad(setHours)}:${pad(setMinutes)}:00`;
+
+          const totalMin = setHours * 60 + setMinutes;
+          confirmBtn.disabled = totalMin === 0;
+          confirmBtn.textContent = '確定';
+          confirmBtn.className = 'confirm-btn';
+        } else if (state === 'running' || state === 'paused') {
+          const totalSec = Math.ceil(remainingMs / 1000);
+          const h = Math.floor(totalSec / 3600);
+          const m = Math.floor((totalSec % 3600) / 60);
+          const s = totalSec % 60;
+
+          // 90分以内なら330度スケール、それ以上なら全時間に対する割合(330度基準)で針が減る
+          const maxScaleMs = Math.max(initialTotalMs, 0);
+          const ratio = maxScaleMs > 0 ? remainingMs / maxScaleMs : 0;
+          const baseMaxDeg = initialTotalMs <= MAX_MIN_VAL * 60000
+            ? (initialTotalMs / (MAX_MIN_VAL * 60000)) * MAX_MIN_DEG
+            : 330;
+          const deg = ratio * baseMaxDeg;
+
+          renderTicks('running');
+          updateDialVisual(deg, state === 'running' ? '#22c55e' : '#f59e0b',
+            state === 'running' ? 'rgba(34, 197, 94, 0.22)' : 'rgba(245, 158, 11, 0.22)', false);
+
+          guideText.textContent = state === 'running' ? 'カウントダウン中...' : '一時停止中';
+          timeMain.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+          timeSub.textContent = `残り時間`;
+
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = state === 'running' ? '一時停止' : '再開';
+          confirmBtn.className = state === 'running' ? 'confirm-btn btn-pause' : 'confirm-btn btn-resume';
+        } else if (state === 'alarm') {
+          renderTicks('alarm');
+          updateDialVisual(0, '#ef4444', 'rgba(239, 68, 68, 0.25)', false);
+          guideText.textContent = '時間になりました！';
+          timeMain.textContent = '00:00';
+          timeSub.textContent = 'アラーム鳴動中';
+
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'アラームを止める';
+          confirmBtn.className = 'confirm-btn btn-stop-alarm';
+        }
+      }
+
+      // ポインタ座標から真上0度・時計回り(0〜360)の角度を取得
+      function getPointerAngle(clientX, clientY) {
+        const rect = dialWrapper.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        if (Math.hypot(dx, dy) < 12) return null; // 中心付近の誤検出防止
+        let deg = Math.atan2(dx, -dy) * (180 / Math.PI);
+        if (deg < 0) deg += 360;
+        return deg;
+      }
+
+      function applyAngleToValues(deg) {
+        if (state === 'minute') {
+          const totalMin = Math.round((deg / MAX_MIN_DEG) * MAX_MIN_VAL);
+          const clamped = Math.max(0, Math.min(MAX_MIN_VAL, totalMin));
+          const prev = setHours * 60 + setMinutes;
+          if (clamped !== prev) {
+            step1Minutes = clamped;
+            setHours = Math.floor(clamped / 60);
+            setMinutes = clamped % 60;
+            hasMoved = true;
+            vibrate(8);
+            updateUI();
+          }
+        } else if (state === 'hour') {
+          // 0〜360度を 0〜11時間（または最大12時間）に変換
+          const nextHours = Math.max(0, Math.min(12, Math.round(deg / 30)));
+          if (nextHours !== setHours) {
+            setHours = nextHours;
+            hasMoved = true;
+            vibrate(12);
+            updateUI();
+          }
+        }
+      }
+
+      dialWrapper.addEventListener('pointerdown', (e) => {
+        if (state !== 'minute' && state !== 'hour') return;
+        const raw = getPointerAngle(e.clientX, e.clientY);
+        if (raw === null) return;
+
+        isDragging = true;
+        hasMoved = false;
+        lastRawAngle = raw;
+        dialWrapper.setPointerCapture(e.pointerId);
+
+        if (state === 'minute') {
+          // 真上の少し左(345〜360度)を触った場合は0度スタートにする
+          currentAngle = raw >= 345 ? 0 : Math.min(MAX_MIN_DEG, raw);
+        } else {
+          currentAngle = raw >= 355 ? 0 : raw;
+        }
+        applyAngleToValues(currentAngle);
+      });
+
+      dialWrapper.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const raw = getPointerAngle(e.clientX, e.clientY);
+        if (raw === null) return;
+
+        if (lastRawAngle !== null) {
+          // 最短角度差を計算(-180〜+180)し、0度跨ぎでのジャンプを防止
+          const diff = ((raw - lastRawAngle + 540) % 360) - 180;
+          const maxAngle = state === 'minute' ? MAX_MIN_DEG : 360;
+          currentAngle = Math.max(0, Math.min(maxAngle, currentAngle + diff));
+          applyAngleToValues(currentAngle);
+        }
+        lastRawAngle = raw;
+      });
+
+      function endDrag(e) {
+        if (!isDragging) return;
+        isDragging = false;
+        lastRawAngle = null;
+        try { dialWrapper.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        // 1回目のドラッグで実際に数値が変わって指を離したら、2回目(時間調整)モードへ移行
+        if (state === 'minute' && hasMoved) {
+          state = 'hour';
+          updateUI();
+        }
+      }
+
+      dialWrapper.addEventListener('pointerup', endDrag);
+      dialWrapper.addEventListener('pointercancel', endDrag);
+
+      // タブによる手動切替
+      tabMin.addEventListener('click', () => {
+        if (state === 'hour') {
+          state = 'minute';
+          updateUI();
+        }
+      });
+      tabHour.addEventListener('click', () => {
+        if (state === 'minute') {
+          state = 'hour';
+          updateUI();
+        }
+      });
+
+      // カウントダウン処理
+      function startCountdown() {
+        endTime = Date.now() + remainingMs;
+        state = 'running';
+        updateUI();
+
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          remainingMs = Math.max(0, endTime - Date.now());
+          if (remainingMs <= 0) {
+            clearInterval(timerInterval);
+            triggerAlarm();
+          } else {
+            updateUI();
+          }
+        }, 100);
+      }
+
+      function triggerAlarm() {
+        state = 'alarm';
+        updateUI();
+        playBeep();
+        vibrate([400, 200, 400, 200, 400]);
+
+        clearInterval(alarmInterval);
+        alarmInterval = setInterval(() => {
+          playBeep();
+          vibrate([400, 200, 400]);
+        }, 1500);
+      }
+
+      function stopAlarm() {
+        clearInterval(alarmInterval);
+        vibrate(0);
+      }
+
+      // 確定 / 一時停止 / 再開 / ストップ
+      confirmBtn.addEventListener('click', () => {
+        initAudio();
+
+        if (state === 'minute' || state === 'hour') {
+          const totalSec = setHours * 3600 + setMinutes * 60;
+          if (totalSec <= 0) return;
+          initialTotalMs = totalSec * 1000;
+          remainingMs = initialTotalMs;
+          startCountdown();
+        } else if (state === 'running') {
+          clearInterval(timerInterval);
+          remainingMs = Math.max(0, endTime - Date.now());
+          state = 'paused';
+          updateUI();
+        } else if (state === 'paused') {
+          startCountdown();
+        } else if (state === 'alarm') {
+          stopAlarm();
+          state = 'minute';
+          updateUI();
+        }
+      });
+
+      // リセット
+      resetBtn.addEventListener('click', () => {
+        clearInterval(timerInterval);
+        stopAlarm();
+        setHours = 0;
+        setMinutes = 0;
+        step1Minutes = 0;
+        initialTotalMs = 0;
+        remainingMs = 0;
+        currentAngle = 0;
+        state = 'minute';
+        updateUI();
+      });
+
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
