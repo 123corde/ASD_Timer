@@ -45,7 +45,7 @@
     }
 
     .header {
-      height: 42px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -54,12 +54,13 @@
 
     .reset-btn {
       background: var(--panel-color);
-      color: var(--text-main);
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 7px 15px;
-      font-size: 0.85rem;
+      color: #94a3b8;
+      border: 1px solid #262c44;
+      border-radius: 8px;
+      padding: 3px 9px;
+      font-size: 0.7rem;
       font-weight: 600;
+      opacity: 0.6;
       cursor: pointer;
     }
     .reset-btn:active {
@@ -306,6 +307,7 @@
       let masterLimiter = null;
       let alarmInterval = null;
       let alarmStartTime = 0;
+      let alarmPhase = 'none'; // 'none' | 'escalating' | 'soft_forever'
 
       const CX = 160;
       const CY = 160;
@@ -576,7 +578,7 @@
       }
 
       function updateUI() {
-        document.body.classList.toggle('alarming', state === 'alarm');
+        document.body.classList.toggle('alarming', alarmPhase === 'escalating');
         updateMediaDisplay();
 
         if (state === 'minute') {
@@ -634,9 +636,9 @@
           timeMain.textContent = '00:00';
           timeSub.textContent = "Time's Up!";
 
-          confirmBtn.disabled = false;
-          confirmBtn.textContent = 'Stop Alarm';
-          confirmBtn.className = 'confirm-btn btn-stop-alarm';
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Start';
+          confirmBtn.className = 'confirm-btn';
         }
       }
 
@@ -677,10 +679,18 @@
       }
 
       dialWrapper.addEventListener('pointerdown', (e) => {
-        if (state !== 'minute' && state !== 'hour') return;
+        if (state !== 'minute' && state !== 'hour' && state !== 'alarm') return;
         initAudio();
         const raw = getPointerAngle(e.clientX, e.clientY);
         if (raw === null) return;
+
+        if (state === 'alarm') {
+          alarmPhase = 'soft_forever';
+          setHours = 0;
+          setMinutes = 0;
+          currentAngle = 0;
+          state = 'minute';
+        }
 
         isDragging = true;
         hasMoved = false;
@@ -743,6 +753,7 @@
 
       function triggerAlarm() {
         state = 'alarm';
+        alarmPhase = 'escalating';
         alarmStartTime = Date.now();
         updateUI();
 
@@ -751,7 +762,7 @@
 
         clearInterval(alarmInterval);
         alarmInterval = setInterval(() => {
-          if (Date.now() - alarmStartTime >= 15000) {
+          if (alarmPhase === 'escalating' && Date.now() - alarmStartTime >= 15000) {
             playLoudBeep();
             vibrate([400, 150, 400, 150, 400]);
           } else {
@@ -762,6 +773,7 @@
       }
 
       function stopAlarm() {
+        alarmPhase = 'none';
         clearInterval(alarmInterval);
         vibrate(0);
       }
@@ -772,6 +784,7 @@
         if (state === 'minute' || state === 'hour') {
           const totalSec = setHours * 3600 + setMinutes * 60;
           if (totalSec <= 0) return;
+          stopAlarm();
           initialTotalMs = totalSec * 1000;
           remainingMs = initialTotalMs;
           playStartSound();
@@ -783,10 +796,6 @@
           updateUI();
         } else if (state === 'paused') {
           startCountdown();
-        } else if (state === 'alarm') {
-          stopAlarm();
-          state = 'minute';
-          updateUI();
         }
       });
 
