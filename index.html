@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>円形アナログタイマー</title>
+  <title>Analog Circle Timer</title>
   <style>
     :root {
       --bg-color: #0f111a;
@@ -37,14 +37,14 @@
       display: flex;
       flex-direction: column;
       height: 100dvh;
-      max-width: 480px;
+      max-width: 560px;
       margin: 0 auto;
-      padding: 14px 18px 24px;
+      padding: 12px 12px 20px;
     }
 
-    /* 上部ヘッダー（リセットのみ） */
+    /* Top Header */
     .header {
-      height: 52px;
+      height: 48px;
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -55,8 +55,8 @@
       color: var(--text-main);
       border: 1px solid #334155;
       border-radius: 12px;
-      padding: 9px 16px;
-      font-size: 0.85rem;
+      padding: 8px 16px;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -64,7 +64,7 @@
       transform: scale(0.96);
     }
 
-    /* 中央：円形文字盤 */
+    /* Center Dial Area */
     .main-area {
       flex: 1;
       display: flex;
@@ -74,8 +74,8 @@
     }
 
     .dial-wrapper {
-      width: min(86vw, 340px);
-      height: min(86vw, 340px);
+      width: min(calc(100vw - 24px), calc(100dvh - 164px), 520px);
+      height: min(calc(100vw - 24px), calc(100dvh - 164px), 520px);
       position: relative;
       touch-action: none;
     }
@@ -97,22 +97,22 @@
     }
 
     .time-main {
-      font-size: 2.3rem;
+      font-size: clamp(2.1rem, 10vw, 3rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.02em;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
     }
 
     .time-sub {
-      font-size: 0.9rem;
+      font-size: clamp(0.85rem, 3.5vw, 1.05rem);
       font-weight: 600;
       color: #94a3b8;
       margin-top: 4px;
-      height: 20px;
+      height: 22px;
     }
 
-    /* アラーム点滅 */
+    /* Alarm Flash */
     @keyframes alarmFlash {
       0%, 100% { background-color: var(--bg-color); }
       50% { background-color: #450a0a; }
@@ -121,9 +121,9 @@
       animation: alarmFlash 0.6s infinite;
     }
 
-    /* 下部：確定ボタン（常に同じ位置に固定） */
+    /* Bottom Action Button (Fixed Position) */
     .footer {
-      height: 76px;
+      height: 72px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -131,12 +131,12 @@
 
     .confirm-btn {
       width: 100%;
-      height: 62px;
+      height: 60px;
       border: none;
       border-radius: 18px;
       font-size: 1.2rem;
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       cursor: pointer;
       transition: transform 0.1s ease, background-color 0.2s ease;
       background-color: var(--accent-min);
@@ -177,69 +177,70 @@
 <body>
   <div class="app">
     <header class="header">
-      <button class="reset-btn" id="resetBtn" type="button">リセット</button>
+      <button class="reset-btn" id="resetBtn" type="button">Reset</button>
     </header>
 
     <main class="main-area">
       <div class="dial-wrapper" id="dialWrapper">
         <svg class="dial-svg" viewBox="0 0 320 320">
-          <circle cx="160" cy="160" r="120" fill="#151828" stroke="#262c44" stroke-width="2" />
+          <circle cx="160" cy="160" r="126" fill="#151828" stroke="#262c44" stroke-width="2" />
           <path id="trackBg" fill="none" stroke="#232942" stroke-width="18" stroke-linecap="round" />
           <g id="ticksGroup"></g>
           <path id="sectorFill" fill="rgba(56, 189, 248, 0.22)" />
           <path id="arcFill" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" />
-          <line id="handLine" x1="160" y1="160" x2="160" y2="48" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+          <line id="handLine" x1="160" y1="160" x2="160" y2="52" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
           <circle cx="160" cy="160" r="8" fill="#e2e8f0" />
-          <circle id="knobRing" cx="160" cy="40" r="15" fill="#0f111a" stroke="#38bdf8" stroke-width="4" />
-          <circle id="knobDot" cx="160" cy="40" r="5" fill="#ffffff" />
+          <circle id="knobRing" cx="160" cy="34" r="15" fill="#0f111a" stroke="#38bdf8" stroke-width="4" />
+          <circle id="knobDot" cx="160" cy="34" r="5" fill="#ffffff" />
         </svg>
 
         <div class="center-readout">
           <div class="time-main" id="timeMain">0m</div>
-          <div class="time-sub" id="timeSub">00:00:00</div>
+          <div class="time-sub" id="timeSub"></div>
         </div>
       </div>
     </main>
 
     <footer class="footer">
-      <button class="confirm-btn" id="confirmBtn" type="button" disabled>確定</button>
+      <button class="confirm-btn" id="confirmBtn" type="button" disabled>Start</button>
     </footer>
   </div>
 
   <script>
     (() => {
-      // 状態: 'minute' | 'hour' | 'running' | 'paused' | 'alarm'
+      // State: 'minute' | 'hour' | 'running' | 'paused' | 'alarm'
       let state = 'minute';
       let lastTicksMode = '';
 
-      // 設定値
+      // Timer Settings
       let setHours = 0;
       let setMinutes = 0;
 
-      // カウントダウン用
+      // Countdown
       let initialTotalMs = 0;
       let remainingMs = 0;
       let endTime = 0;
       let timerInterval = null;
 
-      // ドラッグ用
+      // Dragging
       let isDragging = false;
       let currentAngle = 0;
       let lastRawAngle = null;
       let hasMoved = false;
 
-      // オーディオ / アラーム用
+      // Audio / Limiter
       let audioCtx = null;
+      let masterLimiter = null;
       let alarmInterval = null;
 
-      // 定数
+      // SVG Constants
       const CX = 160;
       const CY = 160;
-      const R = 120;
-      const MAX_MIN_DEG = 330; // 330度で1h30min（90分）
+      const R = 126;
+      const MAX_MIN_DEG = 330; // 330 deg = 1h 30m (90m)
       const MAX_MIN_VAL = 90;
 
-      // DOM要素
+      // DOM Elements
       const resetBtn = document.getElementById('resetBtn');
       const dialWrapper = document.getElementById('dialWrapper');
       const trackBg = document.getElementById('trackBg');
@@ -264,14 +265,24 @@
       function initAudio() {
         if (!audioCtx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) audioCtx = new AudioContext();
+          if (AudioContext) {
+            audioCtx = new AudioContext();
+            // Anti-clipping limiter for maximum clean volume
+            masterLimiter = audioCtx.createDynamicsCompressor();
+            masterLimiter.threshold.setValueAtTime(-2, audioCtx.currentTime);
+            masterLimiter.knee.setValueAtTime(0, audioCtx.currentTime);
+            masterLimiter.ratio.setValueAtTime(20, audioCtx.currentTime);
+            masterLimiter.attack.setValueAtTime(0.001, audioCtx.currentTime);
+            masterLimiter.release.setValueAtTime(0.05, audioCtx.currentTime);
+            masterLimiter.connect(audioCtx.destination);
+          }
         }
         if (audioCtx && audioCtx.state === 'suspended') {
           audioCtx.resume();
         }
       }
 
-      // ダイヤル回転時の小さめカチカチ音
+      // Soft dial tick sound
       function playTick() {
         if (!audioCtx || audioCtx.state !== 'running') return;
         const now = audioCtx.currentTime;
@@ -282,30 +293,65 @@
         osc.frequency.setValueAtTime(1100, now);
         osc.frequency.exponentialRampToValueAtTime(350, now + 0.014);
 
-        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.setValueAtTime(0.08, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
 
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(masterLimiter);
         osc.start(now);
         osc.stop(now + 0.016);
       }
 
-      // アラーム音（固定音量）
+      // Clear start confirmation sound (two rising tones)
+      function playStartSound() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const notes = [
+          { freq: 659.25, start: 0.00, dur: 0.09 }, // E5
+          { freq: 987.77, start: 0.09, dur: 0.18 }  // B5
+        ];
+
+        notes.forEach(({ freq, start, dur }) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + start);
+
+          gain.gain.setValueAtTime(0.001, now + start);
+          gain.gain.linearRampToValueAtTime(0.5, now + start + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+
+          osc.connect(gain);
+          gain.connect(masterLimiter);
+          osc.start(now + start);
+          osc.stop(now + start + dur + 0.01);
+        });
+      }
+
+      // Maximum loudness alarm without clipping
       function playBeep() {
         if (!audioCtx) return;
         const now = audioCtx.currentTime;
-        [0, 0.14, 0.28].forEach((offset) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(1760, now + offset);
-          gain.gain.setValueAtTime(0.15, now + offset);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now + offset);
-          osc.stop(now + offset + 0.1);
+
+        [0, 0.17, 0.34, 0.51].forEach((offset) => {
+          // Combine 2000Hz and 1000Hz for strong speaker projection
+          [2000, 1000].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now + offset);
+
+            const peak = idx === 0 ? 0.85 : 0.45;
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(peak, now + offset + 0.006);
+            gain.gain.setValueAtTime(peak, now + offset + 0.095);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
+
+            osc.connect(gain);
+            gain.connect(masterLimiter);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.125);
+          });
         });
       }
 
@@ -365,7 +411,7 @@
             ticksGroup.appendChild(line);
 
             if (m % 30 === 0) {
-              const lp = polarToCartesian(CX, CY, R + 24, deg);
+              const lp = polarToCartesian(CX, CY, R + 21, deg);
               const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
               txt.setAttribute('x', lp.x);
               txt.setAttribute('y', lp.y);
@@ -397,7 +443,7 @@
             line.setAttribute('stroke-width', '2.5');
             ticksGroup.appendChild(line);
 
-            const lp = polarToCartesian(CX, CY, R + 24, deg);
+            const lp = polarToCartesian(CX, CY, R + 21, deg);
             const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
             txt.setAttribute('x', lp.x);
             txt.setAttribute('y', lp.y);
@@ -410,7 +456,7 @@
             ticksGroup.appendChild(txt);
           }
         } else {
-          // 実行中：360度目盛り線のみ（%文字なし）
+          // Running: 360 deg tick marks only
           trackBg.setAttribute('d', describeArc(CX, CY, R, 0, 360));
           for (let p = 0; p < 100; p += 5) {
             const deg = (p / 100) * 360;
@@ -464,10 +510,10 @@
           updateDialVisual(deg, '#38bdf8', 'rgba(56, 189, 248, 0.22)', true);
 
           timeMain.textContent = setHours > 0 ? `${setHours}h ${pad(setMinutes)}m` : `${setMinutes}m`;
-          timeSub.textContent = `${pad(setHours)}:${pad(setMinutes)}:00`;
+          timeSub.textContent = '';
 
           confirmBtn.disabled = totalMin === 0;
-          confirmBtn.textContent = '確定';
+          confirmBtn.textContent = 'Start';
           confirmBtn.className = 'confirm-btn';
         } else if (state === 'hour') {
           const deg = Math.min(359.99, setHours * 30);
@@ -475,11 +521,11 @@
           updateDialVisual(deg, '#a855f7', 'rgba(168, 85, 247, 0.22)', true);
 
           timeMain.textContent = setHours > 0 ? `${setHours}h ${pad(setMinutes)}m` : `${setMinutes}m`;
-          timeSub.textContent = `${pad(setHours)}:${pad(setMinutes)}:00`;
+          timeSub.textContent = '';
 
           const totalMin = setHours * 60 + setMinutes;
           confirmBtn.disabled = totalMin === 0;
-          confirmBtn.textContent = '確定';
+          confirmBtn.textContent = 'Start';
           confirmBtn.className = 'confirm-btn';
         } else if (state === 'running' || state === 'paused') {
           const totalSec = Math.ceil(remainingMs / 1000);
@@ -500,19 +546,19 @@
           );
 
           timeMain.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-          timeSub.textContent = `残り ${pct}%`;
+          timeSub.textContent = `${pct}% left`;
 
           confirmBtn.disabled = false;
-          confirmBtn.textContent = state === 'running' ? '一時停止' : '再開';
+          confirmBtn.textContent = state === 'running' ? 'Pause' : 'Resume';
           confirmBtn.className = state === 'running' ? 'confirm-btn btn-pause' : 'confirm-btn btn-resume';
         } else if (state === 'alarm') {
           renderTicks('alarm');
           updateDialVisual(0, '#ef4444', 'rgba(239, 68, 68, 0.25)', false);
           timeMain.textContent = '00:00';
-          timeSub.textContent = 'アラーム鳴動中';
+          timeSub.textContent = "Time's Up!";
 
           confirmBtn.disabled = false;
-          confirmBtn.textContent = 'アラームを止める';
+          confirmBtn.textContent = 'Stop Alarm';
           confirmBtn.className = 'confirm-btn btn-stop-alarm';
         }
       }
@@ -630,7 +676,7 @@
         alarmInterval = setInterval(() => {
           playBeep();
           vibrate([400, 200, 400]);
-        }, 1500);
+        }, 1400);
       }
 
       function stopAlarm() {
@@ -646,6 +692,7 @@
           if (totalSec <= 0) return;
           initialTotalMs = totalSec * 1000;
           remainingMs = initialTotalMs;
+          playStartSound();
           startCountdown();
         } else if (state === 'running') {
           clearInterval(timerInterval);
