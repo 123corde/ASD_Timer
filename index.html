@@ -324,6 +324,7 @@
       let setHours = 0;
       let setMinutes = 0;
       let baseHours = 0;
+      let dialBaseTime = Date.now();
 
       let initialTotalMs = 0;
       let remainingMs = 0;
@@ -362,6 +363,11 @@
       const confirmBtn = document.getElementById('confirmBtn');
 
       const pad = (n) => String(n).padStart(2, '0');
+
+      function formatJST(ms) {
+        const jst = new Date(ms + 9 * 3600000);
+        return `${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}:${pad(jst.getUTCSeconds())}`;
+      }
 
       function vibrate(pattern) {
         if (navigator.vibrate) {
@@ -622,7 +628,8 @@
           renderTicks('minute');
           updateDialVisual(deg, '#38bdf8', 'rgba(56, 189, 248, 0.22)', true);
 
-          timeMain.textContent = setHours > 0 ? `${setHours}h ${pad(setMinutes)}m` : `${setMinutes}m`;
+          const predictMs = dialBaseTime + totalMin * 60000;
+          timeMain.textContent = formatJST(predictMs);
           timeSub.textContent = '';
 
           confirmBtn.disabled = totalMin === 0;
@@ -633,18 +640,15 @@
           renderTicks('hour');
           updateDialVisual(deg, '#a855f7', 'rgba(168, 85, 247, 0.22)', true);
 
-          timeMain.textContent = setHours > 0 ? `${setHours}h ${pad(setMinutes)}m` : `${setMinutes}m`;
+          const totalMin = setHours * 60 + setMinutes;
+          const predictMs = dialBaseTime + totalMin * 60000;
+          timeMain.textContent = formatJST(predictMs);
           timeSub.textContent = '';
 
-          confirmBtn.disabled = (setHours * 60 + setMinutes) === 0;
+          confirmBtn.disabled = totalMin === 0;
           confirmBtn.textContent = 'Start';
           confirmBtn.className = 'confirm-btn';
         } else if (state === 'running' || state === 'paused') {
-          const totalSec = Math.ceil(remainingMs / 1000);
-          const h = Math.floor(totalSec / 3600);
-          const m = Math.floor((totalSec % 3600) / 60);
-          const s = totalSec % 60;
-
           const ratio = initialTotalMs > 0 ? Math.max(0, Math.min(1, remainingMs / initialTotalMs)) : 0;
           const deg = ratio * 360;
           const pct = Math.ceil(ratio * 100);
@@ -657,7 +661,8 @@
             false
           );
 
-          timeMain.textContent = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+          const targetMs = state === 'running' ? endTime : (Date.now() + remainingMs);
+          timeMain.textContent = formatJST(targetMs);
           timeSub.textContent = `${pct}%`;
 
           confirmBtn.disabled = false;
@@ -717,6 +722,8 @@
         initAudio();
         const raw = getPointerAngle(e.clientX, e.clientY);
         if (raw === null) return;
+
+        dialBaseTime = Date.now();
 
         if (state === 'alarm') {
           alarmPhase = 'soft_forever';
@@ -865,6 +872,7 @@
         setHours = 0;
         setMinutes = 0;
         baseHours = 0;
+        dialBaseTime = Date.now();
         initialTotalMs = 0;
         remainingMs = 0;
         currentAngle = 0;
